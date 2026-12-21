@@ -88,3 +88,19 @@ fn assert_pool_restored(receiver: &CapturePcmReceiver, capacity: usize) {
 fn callback_finishes_while_worker_releases_a_ready_packet() {
     assert_callback_progress();
 }
+
+#[test]
+fn opus_audio_encoder_accepts_320kbps_bitrate() {
+    let mut stereo = Encoder::new(48_000, Channels::Stereo, Audio).unwrap();
+    stereo
+        .set_bitrate(Bitrate::Bits(OPUS_TARGET_BITRATE_BPS))
+        .unwrap();
+    assert_eq!(
+        stereo.get_bitrate().unwrap(),
+        Bitrate::Bits(OPUS_TARGET_BITRATE_BPS)
+    );
+
+    let mut mono = Encoder::new(48_000, Channels::Mono, Audio).unwrap();
+    mono.set_bitrate(Bitrate::Bits(OPUS_TARGET_BITRATE_BPS))
+        .unwrap();
+}

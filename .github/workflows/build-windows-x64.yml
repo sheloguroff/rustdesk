@@ -14,6 +14,7 @@ env:
   CARGO_EXPAND_VERSION: "1.0.95"
   FLUTTER_RUST_BRIDGE_VERSION: "1.80.1"
   VERSION: "1.5.5"
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
 jobs:
   generate-bridge:
@@ -234,6 +235,13 @@ jobs:
           } catch {
               Write-Host "Ignore the printer driver error."
           }
+
+      - name: Run audio tests
+        shell: bash
+        run: |
+          FEATURES=$(python3 ./build.py --portable --flutter --skip-portable-pack --hwcodec --vram --print-features)
+          cargo test --locked --release --lib --features "$FEATURES" audio_resampler -- --nocapture
+          cargo test --locked --release --lib --features "$FEATURES" audio_service -- --nocapture
 
       - name: Copy Runner.res
         continue-on-error: true

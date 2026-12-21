@@ -3,7 +3,7 @@ use hbb_common::{
     anyhow::{bail, Context, Result},
     log,
 };
-use magnum_opus::{Application::LowDelay, Channels, Encoder};
+use magnum_opus::{Application::Audio, Bitrate, Channels, Encoder};
 use std::{
     collections::VecDeque,
     sync::{
@@ -18,6 +18,7 @@ mod encoder;
 
 const CAPTURE_PCM_QUEUE_PACKETS: usize = 10;
 const CAPTURE_ENCODER_THREAD_NAME: &str = "audio-encoder";
+const OPUS_TARGET_BITRATE_BPS: i32 = 320_000;
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct CapturePcmLoss {
@@ -269,7 +270,8 @@ pub(super) fn start_capture_encoder(
     service: GenericService,
 ) -> Result<(CapturePcmSender, CaptureEncoderWorker)> {
     let (sender, receiver) = new_pcm_handoff(CAPTURE_PCM_QUEUE_PACKETS, config.max_packet_samples)?;
-    let encoder = Encoder::new(config.sample_rate, config.encode_channel, LowDelay)?;
+    let mut encoder = Encoder::new(config.sample_rate, config.encode_channel, Audio)?;
+    encoder.set_bitrate(Bitrate::Bits(OPUS_TARGET_BITRATE_BPS))?;
     let stop = Arc::new(AtomicBool::new(false));
     let context = CaptureEncoderContext {
         receiver,

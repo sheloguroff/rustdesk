@@ -471,23 +471,27 @@ mod cpal_impl {
         Ok((device, format))
     }
 
+    fn opus_sample_rate(sample_rate_0: u32) -> u32 {
+        // Sample rate must be one of 8000, 12000, 16000, 24000, or 48000.
+        if sample_rate_0 <= 8000 {
+            8000
+        } else if sample_rate_0 <= 12000 {
+            12000
+        } else if sample_rate_0 <= 16000 {
+            16000
+        } else if sample_rate_0 <= 24000 {
+            24000
+        } else {
+            48000
+        }
+    }
+
     fn play(sp: &GenericService) -> ResultType<ActiveCaptureStream> {
         use cpal::SampleFormat::*;
         let (device, config) = get_device()?;
         let sp = sp.clone();
-        // Sample rate must be one of 8000, 12000, 16000, 24000, or 48000.
         let sample_rate_0 = config.sample_rate().0;
-        let sample_rate = if sample_rate_0 < 12000 {
-            8000
-        } else if sample_rate_0 < 16000 {
-            12000
-        } else if sample_rate_0 < 24000 {
-            16000
-        } else if sample_rate_0 < 48000 {
-            24000
-        } else {
-            48000
-        };
+        let sample_rate = opus_sample_rate(sample_rate_0);
         let ch = if config.channels() > 1 { Stereo } else { Mono };
         let max_channels = config.channels().max(ch as u16);
         let (_, max_packet_samples) = capture_packet_layout(sample_rate, max_channels)?;
@@ -608,6 +612,22 @@ mod cpal_impl {
             timeout,
         )?;
         Ok((stream, errors))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::opus_sample_rate;
+
+        #[test]
+        fn maps_44100_and_higher_to_48000() {
+            assert_eq!(opus_sample_rate(44_100), 48_000);
+            assert_eq!(opus_sample_rate(48_000), 48_000);
+            assert_eq!(opus_sample_rate(96_000), 48_000);
+            assert_eq!(opus_sample_rate(24_000), 24_000);
+            assert_eq!(opus_sample_rate(16_000), 16_000);
+            assert_eq!(opus_sample_rate(12_000), 12_000);
+            assert_eq!(opus_sample_rate(8_000), 8_000);
+        }
     }
 }
 
