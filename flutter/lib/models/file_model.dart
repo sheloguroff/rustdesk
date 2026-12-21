@@ -1957,13 +1957,6 @@ class JobProgress {
   }
 }
 
-class _PathStat {
-  final String path;
-  final DateTime dateTime;
-
-  _PathStat(this.path, this.dateTime);
-}
-
 class PathUtil {
   static final windowsContext = path.Context(style: path.Style.windows);
   static final posixContext = path.Context(style: path.Style.posix);
@@ -2081,88 +2074,55 @@ class SelectedItems {
 }
 
 // edited from [https://github.com/DevsOnFlutter/file_manager/blob/c1bf7f0225b15bcb86eba602c60acd5c4da90dd8/lib/file_manager.dart#L22]
+String _entryTypeKey(Entry entry) {
+  final dot = entry.name.lastIndexOf('.');
+  return (dot >= 0 ? entry.name.substring(dot + 1) : entry.name).toLowerCase();
+}
+
+List<Entry> _sortByKey(
+    List<Entry> entries, String Function(Entry) keyOf, bool ascending) {
+  final keyed = [for (final e in entries) (keyOf(e), e)];
+  keyed.sort(
+      (a, b) => ascending ? a.$1.compareTo(b.$1) : b.$1.compareTo(a.$1));
+  return [for (final item in keyed) item.$2];
+}
+
 List<Entry> _sortList(List<Entry> list, SortBy sortType, bool ascending) {
   if (sortType == SortBy.name) {
-    // making list of only folders.
-    final dirs = list
-        .where((element) => element.isDirectory || element.isDrive)
-        .toList();
-    // sorting folder list by name.
-    dirs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // making list of only flies.
-    final files = list.where((element) => element.isFile).toList();
-    // sorting files list by name.
-    files.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // first folders will go to list (if available) then files will go to list.
-    return ascending
-        ? [...dirs, ...files]
-        : [...dirs.reversed.toList(), ...files.reversed.toList()];
+    final dirs = _sortByKey(
+        list.where((e) => e.isDirectory || e.isDrive).toList(),
+        (e) => e.name.toLowerCase(),
+        ascending);
+    final files = _sortByKey(
+        list.where((e) => e.isFile).toList(),
+        (e) => e.name.toLowerCase(),
+        ascending);
+    return [...dirs, ...files];
   } else if (sortType == SortBy.modified) {
-    // making the list of Path & DateTime
-    List<_PathStat> pathStat = [];
-    for (Entry e in list) {
-      pathStat.add(_PathStat(e.name, e.lastModified()));
-    }
-
-    // sort _pathStat according to date
-    pathStat.sort((b, a) => a.dateTime.compareTo(b.dateTime));
-
-    // sorting [list] according to [_pathStat]
-    list.sort((a, b) => pathStat
-        .indexWhere((element) => element.path == a.name)
-        .compareTo(pathStat.indexWhere((element) => element.path == b.name)));
-    return ascending ? list : list.reversed.toList();
+    final sorted = List<Entry>.of(list);
+    sorted.sort((a, b) => ascending
+        ? b.modifiedTime.compareTo(a.modifiedTime)
+        : a.modifiedTime.compareTo(b.modifiedTime));
+    return sorted;
   } else if (sortType == SortBy.type) {
-    // making list of only folders.
-    final dirs = list
-        .where((element) => element.isDirectory || element.isDrive)
-        .toList();
-
-    // sorting folders by name.
-    dirs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // making the list of files
-    final files = list.where((element) => element.isFile).toList();
-
-    // sorting files list by extension.
-    files.sort((a, b) => a.name
-        .toLowerCase()
-        .split('.')
-        .last
-        .compareTo(b.name.toLowerCase().split('.').last));
-    return ascending
-        ? [...dirs, ...files]
-        : [...dirs.reversed.toList(), ...files.reversed.toList()];
+    final dirs = _sortByKey(
+        list.where((e) => e.isDirectory || e.isDrive).toList(),
+        (e) => e.name.toLowerCase(),
+        ascending);
+    final files = _sortByKey(
+        list.where((e) => e.isFile).toList(),
+        _entryTypeKey,
+        ascending);
+    return [...dirs, ...files];
   } else if (sortType == SortBy.size) {
-    // create list of path and size
-    Map<String, int> sizeMap = {};
-    for (Entry e in list) {
-      sizeMap[e.name] = e.size;
-    }
-
-    // making list of only folders.
-    final dirs = list
-        .where((element) => element.isDirectory || element.isDrive)
-        .toList();
-    // sorting folder list by name.
-    dirs.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-
-    // making list of only flies.
-    final files = list.where((element) => element.isFile).toList();
-
-    // creating sorted list of [_sizeMapList] by size.
-    final List<MapEntry<String, int>> sizeMapList = sizeMap.entries.toList();
-    sizeMapList.sort((b, a) => a.value.compareTo(b.value));
-
-    // sort [list] according to [_sizeMapList]
-    files.sort((a, b) => sizeMapList
-        .indexWhere((element) => element.key == a.name)
-        .compareTo(sizeMapList.indexWhere((element) => element.key == b.name)));
-    return ascending
-        ? [...dirs, ...files]
-        : [...dirs.reversed.toList(), ...files.reversed.toList()];
+    final dirs = _sortByKey(
+        list.where((e) => e.isDirectory || e.isDrive).toList(),
+        (e) => e.name.toLowerCase(),
+        ascending);
+    final files = list.where((e) => e.isFile).toList();
+    files.sort((a, b) =>
+        ascending ? b.size.compareTo(a.size) : a.size.compareTo(b.size));
+    return [...dirs, ...files];
   }
   return [];
 }

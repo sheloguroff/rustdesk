@@ -341,4 +341,89 @@ void main() {
 
     expect(controller.directory.value.path, '/latest');
   });
+
+  test('sort modes order mixed directories and files in both directions', () {
+    Entry makeEntry(String name,
+        {int entryType = 4, int modifiedTime = 0, int size = 0}) {
+      return Entry()
+        ..name = name
+        ..entryType = entryType
+        ..modifiedTime = modifiedTime
+        ..size = size;
+    }
+
+    final baseEntries = [
+      makeEntry('zDir', entryType: 1, modifiedTime: 200),
+      makeEntry('aDir', entryType: 1, modifiedTime: 500),
+      makeEntry('b.txt', modifiedTime: 300, size: 100),
+      makeEntry('A.log', modifiedTime: 100, size: 500),
+      makeEntry('c.BIN', modifiedTime: 400, size: 200),
+    ];
+
+    final dir = FileDirectory()..entries = List.of(baseEntries);
+    dir.changeSortStyle(SortBy.name, ascending: true);
+    expect(dir.entries.map((e) => e.name).toList(),
+        ['aDir', 'zDir', 'A.log', 'b.txt', 'c.BIN']);
+    dir.changeSortStyle(SortBy.name, ascending: false);
+    expect(dir.entries.map((e) => e.name).toList(),
+        ['zDir', 'aDir', 'c.BIN', 'b.txt', 'A.log']);
+
+    dir.entries = List.of(baseEntries);
+    dir.changeSortStyle(SortBy.modified, ascending: true);
+    expect(dir.entries.map((e) => e.name).toList(),
+        ['aDir', 'c.BIN', 'b.txt', 'zDir', 'A.log']);
+    dir.changeSortStyle(SortBy.modified, ascending: false);
+    expect(dir.entries.map((e) => e.name).toList(),
+        ['A.log', 'zDir', 'b.txt', 'c.BIN', 'aDir']);
+
+    dir.entries = List.of(baseEntries);
+    dir.changeSortStyle(SortBy.type, ascending: true);
+    expect(dir.entries.map((e) => e.name).toList(),
+        ['aDir', 'zDir', 'c.BIN', 'A.log', 'b.txt']);
+    dir.changeSortStyle(SortBy.type, ascending: false);
+    expect(dir.entries.map((e) => e.name).toList(),
+        ['zDir', 'aDir', 'b.txt', 'A.log', 'c.BIN']);
+
+    dir.entries = List.of(baseEntries);
+    dir.changeSortStyle(SortBy.size, ascending: true);
+    expect(dir.entries.map((e) => e.name).toList(),
+        ['aDir', 'zDir', 'A.log', 'c.BIN', 'b.txt']);
+    dir.changeSortStyle(SortBy.size, ascending: false);
+    expect(dir.entries.map((e) => e.name).toList(),
+        ['zDir', 'aDir', 'b.txt', 'c.BIN', 'A.log']);
+  });
+
+  test('sorting 20000 files by modified time and size completes quickly', () {
+    const count = 20000;
+    final dir = FileDirectory()
+      ..entries = List.generate(
+        count,
+        (i) => Entry()
+          ..name = 'file_$i.dat'
+          ..entryType = 4
+          ..modifiedTime = (i * 7919) % count
+          ..size = (i * 104729) % count,
+      );
+
+    final sw = Stopwatch()..start();
+    dir.changeSortStyle(SortBy.modified, ascending: true);
+    expect(dir.entries.first.modifiedTime, count - 1);
+    expect(dir.entries.last.modifiedTime, 0);
+
+    dir.changeSortStyle(SortBy.modified, ascending: false);
+    expect(dir.entries.first.modifiedTime, 0);
+    expect(dir.entries.last.modifiedTime, count - 1);
+
+    dir.changeSortStyle(SortBy.size, ascending: true);
+    expect(dir.entries.first.size, count - 1);
+    expect(dir.entries.last.size, 0);
+
+    dir.changeSortStyle(SortBy.size, ascending: false);
+    expect(dir.entries.first.size, 0);
+    expect(dir.entries.last.size, count - 1);
+    sw.stop();
+
+    expect(sw.elapsedMilliseconds, lessThan(2000),
+        reason: 'Sorting 20000 files 4 times took ${sw.elapsedMilliseconds}ms');
+  });
 }
