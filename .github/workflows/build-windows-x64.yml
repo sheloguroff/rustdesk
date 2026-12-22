@@ -439,6 +439,15 @@ jobs:
 
       - name: Create unsigned DMG and checksum
         run: |
+          bash ./.github/scripts/sign-macos-app.sh \
+            ./flutter/build/macos/Build/Products/Release/RustDesk.app \
+            - \
+            ./flutter/macos/Runner/Release.entitlements
+          reported_version="$(./flutter/build/macos/Build/Products/Release/RustDesk.app/Contents/MacOS/RustDesk --version)"
+          if [ "$reported_version" != "${{ env.VERSION }}" ]; then
+            echo "::error::RustDesk reports version '$reported_version', expected '${{ env.VERSION }}'"
+            exit 1
+          fi
           CREATE_DMG="$(command -v create-dmg)"
           CREATE_DMG="$(readlink -f "$CREATE_DMG")"
           sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
